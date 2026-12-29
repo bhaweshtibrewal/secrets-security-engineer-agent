@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the metadata below."
+type: software
+title: "Secrets Security Engineer Agent"
+abstract: "Secrets Security Engineer Agent: an open-source AI crew member for Claude Code and any agent that reads AGENTS.md. Job title: Secrets Security Engineer. It keeps secret values out of chats, logs, files and commits: scans for secret-shaped strings, checks config uses placeholders and compares secrets by hash without printing them. Apache-2.0."
+authors:
+  - given-names: "Bhawesh"
+    family-names: "Tibrewal"
+repository-code: "https://github.com/bhaweshtibrewal/secrets-security-engineer-agent"
+url: "https://github.com/bhaweshtibrewal/xtarvrse-skills"
+license: Apache-2.0
+version: "0.1.0"
+date-released: 2026-12-30
+keywords:
+  - "Secrets Security Engineer AI agent"
+  - "secrets hygiene"
+  - "secret scanning"
+  - "credential leak prevention"
+  - "secrets security engineer agent skill"
+  - "Claude Code skill"
+  - "AI crew member"
+  - "open-source AI agent"
+  - "AI agent skill"
+  - "Agent Skills format"
+  - "Claude skill"
+  - "ChatGPT skill"
+  - "Gemini skill"
+  - "Codex skill"
+  - "AGENTS.md"

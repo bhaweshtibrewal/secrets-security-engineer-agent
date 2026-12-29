@@ -1,0 +1,14 @@
+{
+  "name": "secrets-security-engineer-agent",
+  "description": "Keeps secret values and raw personal data out of chats, logs, files and commits. Scans for secret-shaped strings (cloud, code host, payment, AI provider, npm, PyPI, email and messaging keys plus database URLs with inline passwords), checks config uses placeholders, warns on tracked data exports, compares secrets by hash without printing them and runs a leak response. Use before a commit, before making a repo public, when a task needs an API key, before merging a branch that pulled customer data or right after a secret appears in a chat, log or commit.",
+  "owner": {
+    "name": "Bhawesh Tibrewal"
+  },
+  "plugins": [
+    {
+      "name": "secrets-security-engineer-agent",
+      "source": "./",
+      "description": "Keeps secret values and raw personal data out of chats, logs, files and commits. Scans for secret-shaped strings (cloud, code host, payment, AI provider, npm, PyPI, email and messaging keys plus database URLs with inline passwords), checks config uses placeholders, warns on tracked data exports, compares secrets by hash without printing them and runs a leak response. Use before a commit, before making a repo public, when a task needs an API key, before merging a branch that pulled customer data or right after a secret appears in a chat, log or commit."
+    }
+  ]
+}
