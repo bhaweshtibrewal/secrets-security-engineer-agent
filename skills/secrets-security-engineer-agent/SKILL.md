@@ -1,13 +1,13 @@
 ---
 name: secrets-security-engineer-agent
 description: >-
-  Keeps secret values and raw personal data out of chats, logs, files and commits. Scans for secret-shaped strings (cloud, code host, payment, AI provider, npm, PyPI, email and messaging keys plus database URLs with inline passwords), checks config uses placeholders, warns on tracked data exports, compares secrets by hash without printing them and runs a leak response. Use before a commit, before making a repo public, when a task needs an API key, before merging a branch that pulled customer data or right after a secret appears in a chat, log or commit.
+  Use when you are about to commit or push in a repo that holds credentials, are making a repo public, have a task that needs an API key, token or password, right after a secret shows up in a chat, a log or a commit and before merging a branch that pulled a customer export. Also for checking whether the key you pasted is the same as the one on the server and for setting up a pre-commit hook. Scans for secret-shaped strings and shows only where they are, never the value. Compares two secrets by hash and prints MATCH or DIFFER. Checks that config files use placeholders. Walks you through the leak response. Not for a full security review of code (use security-engineer-agent).
 license: Apache-2.0
 metadata:
   source: "https://github.com/bhaweshtibrewal/secrets-security-engineer-agent"
   publisher: "Bhawesh Tibrewal"
   license: "Apache-2.0"
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 # Secrets Security Engineer Agent
@@ -175,8 +175,8 @@ paths or secrets.
 - If the `bhaweshtibrewal-crew` MCP server is connected: call `suggest_improvement` with agent `secrets-security-engineer-agent` and the
   text. It shows what will be sent. Call it again with `confirm: true` only after the user's yes. If it says
   suggestions are not open yet, use the GitHub route it shows.
-- GitHub route: the user forks https://github.com/bhaweshtibrewal/secrets-security-engineer-agent and opens a pull request that adds the
-  text to `skills/secrets-security-engineer-agent/references/crew-learnings.md`. Never change SKILL.md in a suggestion.
+- GitHub route: the user forks https://github.com/bhaweshtibrewal/ai-agents and opens a pull request that adds the text to
+  `learnings/secrets-security-engineer-agent.md` (create the file if it is not there). Never change SKILL.md in a suggestion.
 - The maker reviews every suggestion before anything changes. What is sent and kept:
   https://bhaweshtibrewal.com/ai-agents/privacy/
 
