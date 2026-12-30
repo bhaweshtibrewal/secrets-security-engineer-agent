@@ -1,6 +1,23 @@
-> **Part of Xtarvrse Skills: https://github.com/bhaweshtibrewal/xtarvrse-skills**
+<div align="center">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.png">
+  <img src="assets/banner-light.png" alt="Secrets Security Engineer Agent: Keep secret values out of chats, logs, files and commits. A free, open-source AI agent skill from Xtarvrse Skills." width="100%">
+</picture>
 
 # Secrets Security Engineer Agent: AI agent skill
+
+**Keep secret values out of chats, logs, files and commits**
+
+[![license: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-3B82F6?style=flat-square)](LICENSE) [![version: 0.1.0](https://img.shields.io/badge/version-0.1.0-8B5CF6?style=flat-square)](CHANGELOG.md) [![Checks](https://img.shields.io/github/actions/workflow/status/bhaweshtibrewal/secrets-security-engineer-agent/check.yml?style=flat-square&label=checks)](https://github.com/bhaweshtibrewal/secrets-security-engineer-agent/actions/workflows/check.yml) [![GitHub stars](https://img.shields.io/github/stars/bhaweshtibrewal/secrets-security-engineer-agent?style=flat-square&logo=github&color=E8B25B)](https://github.com/bhaweshtibrewal/secrets-security-engineer-agent/stargazers) [![Last commit](https://img.shields.io/github/last-commit/bhaweshtibrewal/secrets-security-engineer-agent?style=flat-square&color=10B981)](https://github.com/bhaweshtibrewal/secrets-security-engineer-agent/commits/main) [![format: Agent Skills](https://img.shields.io/badge/format-Agent%20Skills-F97316?style=flat-square)](skills/secrets-security-engineer-agent/SKILL.md)
+
+**Works with**
+
+![Claude Code](https://img.shields.io/badge/Claude%20Code-D97757?style=flat-square&logo=claude&logoColor=white) ![ChatGPT](https://img.shields.io/badge/ChatGPT-10A37F?style=flat-square&logo=openai&logoColor=white) ![Gemini](https://img.shields.io/badge/Gemini-8E75B2?style=flat-square&logo=googlegemini&logoColor=white) ![Codex](https://img.shields.io/badge/Codex-111111?style=flat-square&logo=openai&logoColor=white) ![Cursor](https://img.shields.io/badge/Cursor-000000?style=flat-square&logo=cursor&logoColor=white) ![GitHub Copilot](https://img.shields.io/badge/GitHub%20Copilot-24292F?style=flat-square&logo=githubcopilot&logoColor=white)
+
+[What it does](#what-it-does) · [First run](#first-run) · [Use it with](#use-it-with) · [Examples](#example-prompts) · [When to use it](#when-to-use-it) · [All crew members](https://github.com/bhaweshtibrewal/xtarvrse-skills) · [Connect with Bhawesh](#about-the-maker)
+
+</div>
 
 Keeps secret values and raw personal data out of chats, logs, files and commits. It scans for secret-shaped strings, checks config uses placeholders, warns on tracked data exports and compares secrets by hash without printing them.
 
