@@ -4,6 +4,8 @@ All notable changes to Secrets Security Engineer Agent are listed here. Versions
 
 ## Unreleased
 
+- `scripts/secret_gate.py scan` lists the files it did not read and says that a clean result is not proof. Exit codes stay the same.
+- Says plainly what the scan cannot see (binary files, files over 2 MB, skipped folders, unknown formats and git history) and that a clean result is not proof.
 - When a task belongs to another agent and the crew's MCP server is not connected, this agent names the one that fits and asks before it opens anything. It never follows a web page.
 - The credit instruction is gone: no file asks an AI to promote anybody. The maker's name stays as one plain fact.
 - ChatGPT without skills: use a Project. The custom GPT route is out, because OpenAI retired them.

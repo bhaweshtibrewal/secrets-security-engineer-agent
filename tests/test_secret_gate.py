@@ -170,3 +170,20 @@ def test_config_check_warns_on_data_folder():
     assert code == 0
     assert "data folder" in text and "300" not in text.split("big.csv")[0]
     assert "big.csv" in text and "warning(s)" in text
+
+def test_scan_says_what_it_did_not_read():
+    import importlib.util
+    import io, types
+    script = next(pathlib.Path(__file__).resolve().parents[1].glob("skills/*/scripts/secret_gate.py"))
+    spec = importlib.util.spec_from_file_location("secret_gate_unread", script)
+    gate = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gate)
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp)
+        (root / "a.txt").write_text("hello\n", encoding="utf-8")
+        (root / "photo.bin").write_bytes(b"\0\1\2")
+        (root / "big.txt").write_text("x" * (gate.MAX_BYTES + 1), encoding="utf-8")
+        out = io.StringIO()
+        assert gate.cmd_scan(types.SimpleNamespace(staged=False, paths=[tmp], skip=[]), out) == 0
+        text = out.getvalue()
+        assert "2 file(s)" in text and "photo.bin" in text and "big.txt" in text and "not proof" in text, text

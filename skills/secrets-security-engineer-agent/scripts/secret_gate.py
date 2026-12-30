@@ -105,10 +105,11 @@ def staged_files():
 
 
 def staged_texts():
-    """Yield (path, staged content) so a secret edited out of the working copy is still caught."""
+    """Yield (path, staged content) with None for a file that is not read, so a secret edited out of the working copy is still caught."""
     for name in staged_files():
         data = subprocess.run(["git", "show", ":" + name], capture_output=True, check=True).stdout
         if b"\0" in data[:4096] or len(data) > MAX_BYTES:
+            yield name, None
             continue
         yield name, data.decode("utf-8", "replace")
 
@@ -122,14 +123,20 @@ def cmd_scan(args, out) -> int:
             return 2
     else:
         items = ((f, read_text(f)) for f in iter_files(args.paths or ["."], args.skip or []))
-    hits = 0
+    hits, unread = 0, []
     for f, text in items:
         if text is None:
+            unread.append(str(f))
             continue
         for no, rule, masked in scan_text(text):
             hits += 1
             print(f"{f}:{no} | {rule} | {masked}", file=out)
     print(f"{hits} hit(s)", file=out)
+    if unread:
+        more = f" and {len(unread) - 20} more" if len(unread) > 20 else ""
+        print(f"not read (binary, over {MAX_BYTES // 1024 // 1024} MB or no access), {len(unread)} file(s): " + ", ".join(unread[:20]) + more, file=out)
+    if not hits:
+        print("no known key shape found in the files read. This is not proof that there is no secret", file=out)
     return 1 if hits else 0
 
 

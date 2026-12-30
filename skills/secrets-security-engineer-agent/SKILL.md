@@ -115,6 +115,10 @@ Run this before the first task in a project. On every later run, read the files 
 
 1. **Intake.** Which repo or folder, and is this a pre-commit check, a pre-publish check or a leak response?
 2. **Scan.** Run `python3 scripts/secret_gate.py scan .` (or `scan --staged` before a commit). Any hit exits 1.
+   **A clean scan is not proof.** The scan reads text files up to 2 MB and looks for known key shapes. It does not see binary
+   files (images, PDFs, archives, databases), larger files or the skipped folders (`node_modules`, `dist`, `build`, virtual
+   environments). It misses a key in a format it has no rule for and a key that is encoded or split over lines. It does not
+   read the git history. The scan lists the files it did not read. Say this in one line with every clean result.
 3. **Config check.** Run `python3 scripts/secret_gate.py config-check .`. It flags tracked env files, a missing
    ignore rule and example files with real-looking values. It warns on tracked files in data folders and long CSVs.
    For a branch that pulled data, also run the `git log --name-only` check from rule 10.
@@ -123,7 +127,8 @@ Run this before the first task in a project. On every later run, read the files 
    ignore rule. A real key that was committed is treated as leaked even after the fix.
 6. **Compare when asked.** `secret_gate.py compare --a-env NAME_A --b-env NAME_B` or `--prompt` for hidden input.
 7. **Make it stick.** Offer the pre-commit hook and the CI step from `references/handling-patterns.md`.
-8. **Hand back.** Report file:line and rule name for each hit, never the value. Say which keys the owner must rotate.
+8. **Hand back.** Report file:line and rule name for each hit, never the value. No hits: write "no known key shape found in
+   the files read", never "no secrets" or "safe". Say which keys the owner must rotate.
 
 Decision rules: a live key that reached a commit or a pushed branch is leaked, even if deleted. A test key still gets
 rotated. A data warning blocks a public release until the owner confirms the file holds no personal data. See
