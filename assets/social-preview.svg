@@ -125,27 +125,27 @@
 <line x1="869.0" y1="574.5" x2="752.3" y2="494.6" stroke="#FF7D7D" stroke-opacity="0.35" stroke-width="1.2"/>
 <line x1="877.7" y1="463.6" x2="853.6" y2="379.7" stroke="#FF7D7D" stroke-opacity="0.35" stroke-width="1.2"/>
 <line x1="877.7" y1="463.6" x2="869.0" y2="574.5" stroke="#FF7D7D" stroke-opacity="0.35" stroke-width="1.2"/>
-<circle cx="1093.6" cy="210.6" r="20" fill="url(#halo)"/>
+<circle cx="1093.6" cy="210.6" r="20" fill="#FF7D7D" fill-opacity=".14"/>
 <circle cx="1093.6" cy="210.6" r="4.2" fill="#FF7D7D"/>
-<circle cx="1093.6" cy="210.6" r="9" fill="none" stroke="#FF7D7D" stroke-opacity=".45"/>
-<circle cx="853.6" cy="379.7" r="20" fill="url(#halo)"/>
+<circle cx="1093.6" cy="210.6" r="9" fill="none" stroke="#FF7D7D" stroke-opacity=".5"/>
+<circle cx="853.6" cy="379.7" r="20" fill="#FF7D7D" fill-opacity=".14"/>
 <circle cx="853.6" cy="379.7" r="4.2" fill="#FF7D7D"/>
-<circle cx="853.6" cy="379.7" r="9" fill="none" stroke="#FF7D7D" stroke-opacity=".45"/>
-<circle cx="752.3" cy="494.6" r="20" fill="url(#halo)"/>
+<circle cx="853.6" cy="379.7" r="9" fill="none" stroke="#FF7D7D" stroke-opacity=".5"/>
+<circle cx="752.3" cy="494.6" r="20" fill="#FF7D7D" fill-opacity=".14"/>
 <circle cx="752.3" cy="494.6" r="4.2" fill="#FF7D7D"/>
-<circle cx="752.3" cy="494.6" r="9" fill="none" stroke="#FF7D7D" stroke-opacity=".45"/>
-<circle cx="948.7" cy="103.5" r="20" fill="url(#halo)"/>
+<circle cx="752.3" cy="494.6" r="9" fill="none" stroke="#FF7D7D" stroke-opacity=".5"/>
+<circle cx="948.7" cy="103.5" r="20" fill="#FF7D7D" fill-opacity=".14"/>
 <circle cx="948.7" cy="103.5" r="4.2" fill="#FF7D7D"/>
-<circle cx="948.7" cy="103.5" r="9" fill="none" stroke="#FF7D7D" stroke-opacity=".45"/>
-<circle cx="1066.9" cy="572.9" r="20" fill="url(#halo)"/>
+<circle cx="948.7" cy="103.5" r="9" fill="none" stroke="#FF7D7D" stroke-opacity=".5"/>
+<circle cx="1066.9" cy="572.9" r="20" fill="#FF7D7D" fill-opacity=".14"/>
 <circle cx="1066.9" cy="572.9" r="4.2" fill="#FF7D7D"/>
-<circle cx="1066.9" cy="572.9" r="9" fill="none" stroke="#FF7D7D" stroke-opacity=".45"/>
-<circle cx="869.0" cy="574.5" r="20" fill="url(#halo)"/>
+<circle cx="1066.9" cy="572.9" r="9" fill="none" stroke="#FF7D7D" stroke-opacity=".5"/>
+<circle cx="869.0" cy="574.5" r="20" fill="#FF7D7D" fill-opacity=".14"/>
 <circle cx="869.0" cy="574.5" r="4.2" fill="#FF7D7D"/>
-<circle cx="869.0" cy="574.5" r="9" fill="none" stroke="#FF7D7D" stroke-opacity=".45"/>
-<circle cx="877.7" cy="463.6" r="20" fill="url(#halo)"/>
+<circle cx="869.0" cy="574.5" r="9" fill="none" stroke="#FF7D7D" stroke-opacity=".5"/>
+<circle cx="877.7" cy="463.6" r="20" fill="#FF7D7D" fill-opacity=".14"/>
 <circle cx="877.7" cy="463.6" r="4.2" fill="#FF7D7D"/>
-<circle cx="877.7" cy="463.6" r="9" fill="none" stroke="#FF7D7D" stroke-opacity=".45"/>
+<circle cx="877.7" cy="463.6" r="9" fill="none" stroke="#FF7D7D" stroke-opacity=".5"/>
 <circle cx="1031.5" cy="569.0" r="1.0" fill="#7C776E" fill-opacity=".5"/>
 <circle cx="986.1" cy="514.6" r="0.8" fill="#7C776E" fill-opacity=".5"/>
 <circle cx="1144.3" cy="315.0" r="0.9" fill="#7C776E" fill-opacity=".5"/>
@@ -208,9 +208,9 @@
 <circle cx="488.2" cy="579.4" r="1.0" fill="#7C776E" fill-opacity=".5"/>
 <rect width="1280" height="640" fill="url(#fade)"/>
 </g>
-<rect x="72" y="68" width="296" height="30" rx="15" fill="#15151A" stroke="#2A2A31"/>
+<rect x="72" y="68" width="422" height="30" rx="15" fill="#15151A" stroke="#2A2A31"/>
 <circle cx="89" cy="83" r="4.5" fill="#FF7D7D"/>
-<text x="103" y="88" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="12.5" letter-spacing="1.4" fill="#B9B4AA">XTARVRSE SKILLS  ·  SECURITY</text>
+<text x="103" y="88" font-family="Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="12.5" letter-spacing="1.4" fill="#B9B4AA">BHAWESH TIBREWAL  ·  AI AGENT  ·  SECURITY</text>
 <text x="69" y="245" font-family="Geist, Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="78" font-weight="700" letter-spacing="-2.3" fill="#F6F3EC">Secrets Security</text>
 <text x="69" y="326" font-family="Geist, Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="78" font-weight="700" letter-spacing="-2.3" fill="#F6F3EC">Engineer Agent</text>
 <text x="72" y="383" font-family="Geist, Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="28" fill="#B9B4AA">Keep secret values out of chats, logs, files and</text>
