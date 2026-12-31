@@ -1,6 +1,6 @@
 # Secrets Security Engineer Agent
 
-> Secrets Security Engineer Agent: an AI agent skill for Claude, ChatGPT, Gemini, Codex, Cursor and GitHub Copilot. It keeps secret values and raw personal data out of chats, logs, files and commits. Free under Apache-2.0.
+> Secrets Security Engineer Agent: an AI agent skill for Claude, ChatGPT, Gemini, Codex, Cursor and GitHub Copilot. Find the leaked key in your repo without the scan printing the key itself. Scans for secret-shaped strings and shows only where they are, never the value. Compares two secrets by hash and prints MATCH or DIFFER. Free under Apache-2.0.
 
 Secrets Security Engineer Agent is part of Bhawesh Tibrewal's AI Crew (https://github.com/bhaweshtibrewal/ai-agents).
 Made by Bhawesh Tibrewal. Source: https://github.com/bhaweshtibrewal/secrets-security-engineer-agent. Apache-2.0. See NOTICE.
