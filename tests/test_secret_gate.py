@@ -74,7 +74,7 @@ def test_config_check_clean():
 def test_compare_env_match_and_differ_never_prints():
     ns = argparse.Namespace(prompt=False, a_env="A", b_env="B")
     buf = io.StringIO()
-    assert sg.cmd_compare(ns, buf, env={"A": FAKE_VALUE, "B": FAKE_VALUE + "\n"}) == 0
+    assert sg.cmd_compare(ns, buf, env={"A": FAKE_VALUE, "B": FAKE_VALUE}) == 0
     assert buf.getvalue().strip() == "MATCH"
     buf = io.StringIO()
     assert sg.cmd_compare(ns, buf, env={"A": FAKE_VALUE, "B": "other-value-1234"}) == 1
@@ -187,3 +187,132 @@ def test_scan_says_what_it_did_not_read():
         assert gate.cmd_scan(types.SimpleNamespace(staged=False, paths=[tmp], skip=[]), out) == 0
         text = out.getvalue()
         assert "2 file(s)" in text and "photo.bin" in text and "big.txt" in text and "not proof" in text, text
+
+
+# Mistakes found on 2026-12-31: the gate said "0 hit(s)" when it had read nothing or could not see the key.
+def _repo(files):
+    import subprocess
+    d = pathlib.Path(tempfile.mkdtemp())
+    git = lambda *a: subprocess.run(["git", "-C", str(d), "-c", "user.name=t", "-c", "user.email=t", *a], check=True, capture_output=True)
+    git("init", "-q")
+    for name, text in files.items():
+        (d / name).parent.mkdir(parents=True, exist_ok=True)
+        (d / name).write_text(text, encoding="utf-8")
+    git("add", "-A")
+    git("commit", "-qm", "start", "--no-verify")
+    return d, git
+
+
+def _staged(d):
+    import os
+    old = os.getcwd()
+    os.chdir(d)
+    try:
+        return run(["scan", "--staged"])
+    finally:
+        os.chdir(old)
+
+
+def test_a_renamed_file_with_a_new_key_is_caught():
+    d, git = _repo({"old.py": "line = 1\n" * 40})
+    git("mv", "old.py", "new.py")
+    (d / "new.py").write_text("line = 1\n" * 40 + f"k = '{FAKE_GH}'\n", encoding="utf-8")
+    git("add", "-A")
+    code, text = _staged(d)
+    assert code == 1 and "new.py:41" in text, text
+
+
+def test_staged_name_with_an_accent_or_a_space_is_read():
+    d, git = _repo({"a.txt": "x\n"})
+    for name in ("caf\u00e9.py", "two words.py", "q\"q.py"):
+        (d / name).write_text(f"k = '{FAKE_GH}'\n", encoding="utf-8")
+    git("add", "-A")
+    code, text = _staged(d)
+    assert code == 1 and text.count("github-token") == 3, text
+
+
+def test_nothing_staged_is_not_a_clean_result():
+    d, git = _repo({"a.txt": "x\n", "b.txt": "y\n"})
+    code, text = _staged(d)
+    assert code == 2 and "nothing is staged" in text and "hit(s)" not in text
+    git("rm", "-q", "b.txt")
+    code, text = _staged(d)
+    assert code == 0 and "only deleted files" in text
+
+
+def test_missing_path_and_empty_folder_are_exit_2():
+    d = tmpdir_with({})
+    for argv in (["scan", str(d / "typo")], ["scan", str(d)], ["config-check", str(d / "typo")], ["config-check", str(d)]):
+        code, text = run(argv)
+        assert code == 2 and "0 hit" not in text and "0 problem" not in text, (argv, text)
+    d = tmpdir_with({"a.py": "x = 1\n"})
+    assert run(["scan", str(d), "--skip", "*"])[0] == 2
+
+
+def test_a_parent_folder_named_build_is_scanned_and_a_build_folder_below_is_named():
+    base = pathlib.Path(tempfile.mkdtemp()) / "build" / "app"
+    (base / "dist").mkdir(parents=True)
+    (base / "a.py").write_text(f"k = '{FAKE_GH}'\n", encoding="utf-8")
+    (base / "dist" / "b.py").write_text(f"k = '{FAKE_GH}'\n", encoding="utf-8")
+    code, text = run(["scan", str(base)])
+    assert code == 1 and text.count("github-token") == 1 and "read 1 file(s)" in text
+    assert "skipped, 1:" in text and "dist" in text
+    assert run(["scan", str(base / "dist")])[0] == 1
+
+
+def test_common_key_names_are_caught_once():
+    v = "Zq9x" * 10
+    for line in ("AWS_SECRET_" + "ACCESS_KEY=" + v, "SECRET_" + "KEY = \"" + v + "\"", "{\"pass" + "word\": \"" + v + "\"}",
+                 "clientSecret: '" + v + "'", "db['pass" + "word'] = '" + v + "'", "SECRET_KEY" + "_BASE=" + v,
+                 "pass" + "word = \"ab,cd#" + v + "\"", "API_TOKEN" + "_PROD=" + v, "pass" + "word=" + v):
+        assert _hits(line) == ["generic-assignment"], (line, _hits(line))
+
+
+def test_values_read_from_somewhere_else_are_not_hits():
+    for line in ("SECRET_KEY = os.environ.get('SECRET_KEY')", "SECRET_KEY = os.environ['DJANGO_SECRET_KEY']",
+                 "secretKey: process.env.STRIPE_SECRET_KEY,", "token_count = 1234" "56789012", "secretKey: SomeLongTypeName;",
+                 "API_KEY=${{ secrets.API_KEY }}", "SECRET_KEY={{ vault_secret_key_1 }}", "token = get_token_from_vault(name)"):
+        assert _hits(line) == [], line
+
+
+def test_a_word_inside_the_value_is_no_placeholder():
+    for v in ("MyTodoApp-9921xkQz", "resampled99xkQz", "Yourk9921xkQz77"):
+        assert _hits("DB_PASS" + "WORD=" + v) == ["generic-assignment"], v
+    for v in ("your_api_key_here", "yourpasswordhere", "change-me-please", "my-example-value", "<your key here>", "xxxxxxxxxxxxxxxx"):
+        assert _hits("DB_PASS" + "WORD=" + v) == [], v
+
+
+def test_utf16_text_is_read():
+    d = tmpdir_with({})
+    (d / "win.txt").write_bytes(f"k = '{FAKE_GH}'\r\n".encode("utf-16"))
+    assert run(["scan", str(d)])[0] == 1
+
+
+def test_config_check_env_names_and_ignore_rules():
+    d = tmpdir_with({".gitignore": ".env.local\n", "prod.env": "A=1\n"})
+    code, text = run(["config-check", str(d)])
+    assert code == 1 and "prod.env: real env file" in text and "no ignore rule" in text and "2 problem(s)" in text
+    for rules, want in ((".env\n!.env\n", 1), ("/.env\n", 0), ("**/.env\n", 0), ("# .env\n", 1), ("*.env\n", 0)):
+        d = tmpdir_with({".gitignore": rules, "example.env": "API_KEY=your-key-here\n"})
+        assert run(["config-check", str(d)])[0] == want, rules
+
+
+def test_config_check_reads_yaml_examples():
+    d = tmpdir_with({".gitignore": ".env\n", "config.yml.example": "pass" + "word: " + FAKE_VALUE + "\n"})
+    code, text = run(["config-check", str(d)])
+    assert code == 1 and FAKE_VALUE not in text
+
+
+def test_compare_names_a_white_space_difference():
+    ns = argparse.Namespace(prompt=False, a_env="A", b_env="B")
+    for other in (FAKE_VALUE + "\n", " " + FAKE_VALUE):
+        buf = io.StringIO()
+        assert sg.cmd_compare(ns, buf, env={"A": FAKE_VALUE, "B": other}) == 1
+        assert "only by white space" in buf.getvalue() and FAKE_VALUE not in buf.getvalue()
+    assert sg.cmd_compare(ns, io.StringIO(), env={"A": " ", "B": "\n"}) == 2
+    empty = argparse.Namespace(prompt=True, a_env=None, b_env=None)
+    assert sg.cmd_compare(empty, io.StringIO(), ask=lambda _: "") == 2
+
+
+def test_clipboard_bad_pattern_is_a_usage_error():
+    assert sg.cmd_clipboard(argparse.Namespace(pending="("), io.StringIO(), reader=lambda: "x") == 2

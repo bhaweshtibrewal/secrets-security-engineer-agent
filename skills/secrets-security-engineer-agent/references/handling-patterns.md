@@ -73,6 +73,7 @@ Pre-commit hook (one line, in `.git/hooks/pre-commit`, then `chmod +x` it):
 
 ```bash
 #!/bin/sh
+git diff --cached --quiet && exit 0   # nothing staged, for example when only the message is amended
 python3 -I path/to/secret_gate.py scan --staged || { echo "secret_gate: commit blocked"; exit 1; }
 ```
 

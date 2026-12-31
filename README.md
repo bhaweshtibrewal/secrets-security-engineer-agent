@@ -11,7 +11,7 @@
 
 Works in Claude Code, ChatGPT, Gemini, Codex, Cursor and GitHub Copilot.
 
-<a href="LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/badge-licence-dark.svg"><img src="assets/badge-licence-light.svg" alt="Licence: APACHE-2.0" height="30"></picture></a> <a href="CHANGELOG.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/badge-version-dark.svg"><img src="assets/badge-version-light.svg" alt="Version: 0.4.0" height="30"></picture></a> <a href="https://www.npmjs.com/package/bhaweshtibrewal-crew"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/badge-mcp-dark.svg"><img src="assets/badge-mcp-light.svg" alt="Mcp: ON NPM" height="30"></picture></a> <a href="https://bhaweshtibrewal.com/ai-agents/secrets-security-engineer-agent/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/badge-site-dark.svg"><img src="assets/badge-site-light.svg" alt="Website of the crew" height="30"></picture></a>
+<a href="LICENSE"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/badge-licence-dark.svg"><img src="assets/badge-licence-light.svg" alt="Licence: APACHE-2.0" height="30"></picture></a> <a href="CHANGELOG.md"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/badge-version-dark.svg"><img src="assets/badge-version-light.svg" alt="Version: 0.4.1" height="30"></picture></a> <a href="https://www.npmjs.com/package/bhaweshtibrewal-crew"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/badge-mcp-dark.svg"><img src="assets/badge-mcp-light.svg" alt="Mcp: ON NPM" height="30"></picture></a> <a href="https://bhaweshtibrewal.com/ai-agents/secrets-security-engineer-agent/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/badge-site-dark.svg"><img src="assets/badge-site-light.svg" alt="Website of the crew" height="30"></picture></a>
 
 <h3><a href="#quick-install">Install</a> &nbsp;·&nbsp; <a href="https://github.com/bhaweshtibrewal/ai-agents">The whole AI crew</a></h3>
 
@@ -56,7 +56,7 @@ Deleting the line does not undo a leak, so you get the order to follow and the k
 
 1. Scans files (or only staged files) for secret-shaped strings and prints `file:line | rule | masked`, never a value.
 2. Checks config hygiene: no tracked env files, an ignore rule in place, placeholders only in example files.
-3. Compares two secrets by SHA-256 and prints only MATCH or DIFFER.
+3. Compares two secrets by SHA-256 and prints only MATCH or DIFFER, also when they differ only by a space or a line end.
 4. Checks the shared clipboard for a pending line or a secret-shaped value and prints only counts.
 5. Warns when raw data (exports, long CSV files) is tracked, and checks a branch's history before merge.
 6. Gives the agent eleven handling rules so a key or a customer list never lands in chat, logs, files or commits.
@@ -64,8 +64,11 @@ Deleting the line does not undo a leak, so you get the order to follow and the k
 The scanner knows cloud, code host, payment, AI provider (Anthropic, OpenAI, Hugging Face, Groq), npm, PyPI, email
 and messaging keys, private keys, JWTs and database URLs with an inline password.
 
+It does not see binary files, files over 2 MB, the git history, a key split over lines or a pass phrase with spaces. It
+names the files and folders it left out. When it could read nothing it exits 2, so a typo in the path is never a clean result.
+
 `clipboard-check` reads the clipboard with `pbpaste` on macOS, `wl-paste` or `xclip` on Linux and `Get-Clipboard`
-through PowerShell on Windows. If none is found it says the clipboard is not readable and exits 0. It prints counts
+through PowerShell on Windows. If none is found it says the clipboard is not readable and exits 2. It prints counts
 only, never the contents.
 
 </details>
@@ -161,6 +164,7 @@ Add a pre-commit hook that runs the secrets scan on staged files.
 ```bash
 # .git/hooks/pre-commit (then chmod +x .git/hooks/pre-commit)
 #!/bin/sh
+git diff --cached --quiet && exit 0   # nothing staged, for example when only the message is amended
 python3 -I path/to/secret_gate.py scan --staged || { echo "secret_gate: commit blocked"; exit 1; }
 ```
 

@@ -7,7 +7,7 @@ metadata:
   source: "https://github.com/bhaweshtibrewal/secrets-security-engineer-agent"
   publisher: "Bhawesh Tibrewal"
   license: "Apache-2.0"
-  version: "0.4.0"
+  version: "0.4.1"
 ---
 
 # Secrets Security Engineer Agent
@@ -114,18 +114,21 @@ Run this before the first task in a project. On every later run, read the files 
 ## Workflow
 
 1. **Intake.** Which repo or folder, and is this a pre-commit check, a pre-publish check or a leak response?
-2. **Scan.** Run `python3 scripts/secret_gate.py scan .` (or `scan --staged` before a commit). Any hit exits 1.
+2. **Scan.** Run `python3 scripts/secret_gate.py scan .` (or `scan --staged` before a commit). Any hit exits 1. Exit 2
+   means that nothing could be read (a wrong path, nothing staged): that is never a clean result.
    **A clean scan is not proof.** The scan reads text files up to 2 MB and looks for known key shapes. It does not see binary
    files (images, PDFs, archives, databases), larger files or the skipped folders (`node_modules`, `dist`, `build`, virtual
-   environments). It misses a key in a format it has no rule for and a key that is encoded or split over lines. It does not
-   read the git history. The scan lists the files it did not read. Say this in one line with every clean result.
+   environments). It misses a key in a format it has no rule for, a pass phrase with spaces and a key that is encoded or
+   split over lines. It does not read the git history. The scan lists the files and folders it did not read. Say this in one
+   line with every clean result.
 3. **Config check.** Run `python3 scripts/secret_gate.py config-check .`. It flags tracked env files, a missing
    ignore rule and example files with real-looking values. It warns on tracked files in data folders and long CSVs.
    For a branch that pulled data, also run the `git log --name-only` check from rule 10.
 4. **Deep scan.** If `gitleaks` is installed, also run `gitleaks detect --source . --redact` for the full history.
 5. **Fix.** Move each value to the environment or keychain, put a placeholder in the example file and add the
    ignore rule. A real key that was committed is treated as leaked even after the fix.
-6. **Compare when asked.** `secret_gate.py compare --a-env NAME_A --b-env NAME_B` or `--prompt` for hidden input.
+6. **Compare when asked.** `secret_gate.py compare --a-env NAME_A --b-env NAME_B` or `--prompt` for hidden input. It says
+   so when the two differ only by a space or a line end, the usual reason a pasted key fails.
 7. **Make it stick.** Offer the pre-commit hook and the CI step from `references/handling-patterns.md`.
 8. **Hand back.** Report file:line and rule name for each hit, never the value. No hits: write "no known key shape found in
    the files read", never "no secrets" or "safe". Say which keys the owner must rotate.

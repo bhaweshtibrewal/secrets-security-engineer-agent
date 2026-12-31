@@ -2,6 +2,18 @@
 
 All notable changes to Secrets Security Engineer Agent are listed here. Versions follow semantic versioning.
 
+## v0.4.1
+
+- Fixed: `scan --staged` passed a file that was renamed and got a key in the same commit. It also stopped at a file name with an accent.
+- Fixed: `scan` said "0 hit(s)" for a path that does not exist and for a project that sits below a folder named `build`, `dist` or `venv`. Nothing read is exit 2 now. Every run says how many files it read and which folders it skipped.
+- Fixed: `AWS_SECRET_ACCESS_KEY=...`, `SECRET_KEY = "..."`, `clientSecret` and a quoted name such as `"password": "..."` in JSON were not seen.
+- Fixed: a real password that holds the letters "todo", "fake" or "your" was taken for a placeholder. Only the whole word counts now.
+- Fixed: `config-check` took `.env.local` in `.gitignore` as a rule for `.env` and did not see `prod.env`. It reads YAML example files too.
+- Fixed: `compare` said MATCH when one copy had a line end after it. It now says that they differ only by white space.
+- Fixed: a UTF-16 text file (Windows) was listed as binary. It is read now.
+- Fixed: a value read from code, such as `os.environ.get(...)` or `process.env.X`, was reported as a key.
+- With nothing staged, `scan --staged` exits 2. The hook in the README has one more line for that, so amending only a message still works. If you use the old hook, add that line.
+
 ## v0.4.0
 
 - `scripts/secret_gate.py scan` lists the files it did not read and says that a clean result is not proof. Exit codes stay the same.
