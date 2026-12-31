@@ -7,8 +7,8 @@
   python3 secret_gate.py compare --prompt                           hidden input for both values
   python3 secret_gate.py clipboard-check [--pending REGEX]          prints counts only
 
-What it does not see: binary files, files over 2 MB, the skipped folders (.git, node_modules, virtual environments, dist,
-build), the git history, a key split over lines or encoded, a key in a format with no rule and a pass phrase with spaces.
+What it does not see: binary files and files over 2 MB (scan --staged does read them), the skipped folders (.git,
+node_modules, virtual environments, dist, build), the git history, a key split over lines or encoded, a key in a format with no rule and a pass phrase with spaces.
 Standard library only. Exit codes: 0 clean, 1 problem found, 2 usage error or nothing could be read.
 """
 from __future__ import annotations
@@ -74,7 +74,8 @@ MAX_BYTES = 2 * 1024 * 1024
 
 
 def mask(value: str) -> str:
-    return value[:4] + "****" if len(value) > 4 else "****"
+    """The first four characters only when at least twelve stay hidden: of a short password they would be most of it."""
+    return value[:4] + "****" if len(value) >= 16 else "****"
 
 
 def scan_text(text: str):
@@ -117,9 +118,9 @@ def iter_files(paths, skip, left_out=None):
                     yield f
 
 
-def decode(data: bytes):
+def decode(data: bytes, most=MAX_BYTES):
     """Text, or None for a binary or very large file. UTF-16 with a mark is text."""
-    if len(data) > MAX_BYTES:
+    if most is not None and len(data) > most:
         return None
     if data[:2] in (b"\xff\xfe", b"\xfe\xff"):
         return data.decode("utf-16", "replace")
@@ -137,19 +138,47 @@ def read_text(f: pathlib.Path):
         return None
 
 
+def safe_git(folder, *args, data=b""):
+    """git for a folder that may come from somebody else: no program named in its .git/config starts (fsmonitor, hook, pager,
+    signature check, fetch). Not for status, add, checkout or a diff of working files: those start the filters the config names.
+    Gives return code 127 when git did not run."""
+    env = dict(os.environ, GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0", GIT_NO_LAZY_FETCH="1", GIT_ALLOW_PROTOCOL="none", LC_ALL="C")
+    cmd = ["git", "--no-pager", "-C", str(folder), "-c", "core.fsmonitor=false", "-c", "core.hooksPath=" + os.devnull,
+           "-c", "log.showSignature=false", *args]
+    try:
+        return subprocess.run(cmd, input=data, capture_output=True, env=env, timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return subprocess.CompletedProcess(cmd, 127, b"", b"git did not run")
+
+
 def staged_files():
-    """(files with new content, number of deleted files). A renamed file counts as new content."""
-    names = lambda kind: [os.fsdecode(n) for n in subprocess.run(
-        ["git", "diff", "--cached", "--name-only", "--no-renames", "-z", "--diff-filter=" + kind],
-        capture_output=True, check=True).stdout.split(b"\0") if n]
-    return names("ACMTUXB"), len(names("D"))
+    """([(path, object id)] with new content, number of deleted files, linked repos). A renamed file counts as new content. None: no git."""
+    got = safe_git(".", "diff", "--cached", "--raw", "--no-abbrev", "--no-renames", "--no-ext-diff", "--no-textconv", "--ignore-submodules=none", "-z")
+    if got.returncode:
+        return None
+    parts = got.stdout.split(b"\0")
+    files, deleted, links = [], 0, []
+    for info, name in zip(parts[::2], parts[1::2]):
+        _, mode, _, oid, status = info.decode().split(" ")
+        if status == "D":
+            deleted += 1
+        elif mode == "160000":
+            links.append(os.fsdecode(name) + " (another repo, only its commit number is staged)")
+        else:
+            files.append((os.fsdecode(name), oid))
+    return files, deleted, links
 
 
-def staged_texts(names):
-    """Yield (path, staged content) with None for a file that is not read, so a secret edited out of the working copy is still caught."""
-    for name in names:
-        got = subprocess.run(["git", "show", ":" + name], capture_output=True)
-        yield name, decode(got.stdout) if got.returncode == 0 else None
+def staged_texts(files):
+    """Yield (path, staged content), so a secret edited out of the working copy is still caught. Large and binary files are read
+    too: what goes into a commit stays there. None when git does not give the content."""
+    for name, oid in files:
+        got = safe_git(".", "cat-file", "blob", oid)
+        text = None
+        if got.returncode == 0:
+            text = decode(got.stdout, None)
+            text = got.stdout.decode("latin-1") if text is None else text
+        yield name, text
 
 
 def shorten(names):
@@ -159,11 +188,15 @@ def shorten(names):
 def cmd_scan(args, out) -> int:
     left_out = []
     if args.staged:
-        try:
-            names, deleted = staged_files()
-        except (OSError, subprocess.CalledProcessError):
+        staged = staged_files()
+        if staged is None:
             print("scan --staged needs a git repo with git on the path", file=out)
             return 2
+        names, deleted, links = staged
+        left_out += links
+        if not names and links:
+            print("only the commit number of another repo is staged: there is no content to check. Skipped: " + shorten(links), file=out)
+            return 0
         if not names and not deleted:
             print("nothing is staged: nothing was checked", file=out)
             return 2
@@ -193,23 +226,24 @@ def cmd_scan(args, out) -> int:
         print(f"read {read} file(s)", file=out)
     else:
         print("no file was read: this is not a clean result", file=out)
-    if unread:
+    if unread and args.staged:
+        print(f"git did not give the content of {len(unread)} staged file(s), so this is not a clean result: " + shorten(unread), file=out)
+    elif unread:
         print(f"not read (binary, over {MAX_BYTES // 1024 // 1024} MB or no access), {len(unread)} file(s): " + shorten(unread), file=out)
     if left_out:
         print(f"skipped, {len(left_out)}: " + shorten(left_out), file=out)
     if not hits and read:
         print("no known key shape found in the files read. This is not proof that there is no secret", file=out)
-    if not read and not args.staged:
-        return 2
-    return 1 if hits else 0
+    if hits:
+        return 1
+    return 2 if not read or (args.staged and unread) else 0
 
 
 def tracked_files(root: pathlib.Path):
-    try:
-        out = subprocess.run(["git", "-C", str(root), "ls-files", "-z"], capture_output=True, check=True).stdout
-        return [root / os.fsdecode(n) for n in out.split(b"\0") if n]
-    except (OSError, subprocess.CalledProcessError):
+    got = safe_git(root, "ls-files", "-z")
+    if got.returncode:
         return list(iter_files([root], []))
+    return [root / os.fsdecode(n) for n in got.stdout.split(b"\0") if n]
 
 
 def is_env_file(name: str) -> bool:

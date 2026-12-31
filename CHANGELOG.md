@@ -2,6 +2,14 @@
 
 All notable changes to Secrets Security Engineer Agent are listed here. Versions follow semantic versioning.
 
+## v0.4.2
+
+- Fixed: `scan --staged` ended with exit 0 when it could not read a staged file, so a commit hook let a large dump with a key through. It reads large and binary staged files now. When git does not give the content of a staged file it exits 2.
+- Fixed: a folder that came with its own `.git/config` could start a program on your computer when `scan --staged` or `config-check` ran in it. The git calls no longer start anything that config names. A plain `git clone` does not bring such a config, a zip or a copied folder can.
+- Fixed: the first four characters of a short password were shown, which is most of it. They are shown only for values of 16 characters or more.
+- Fixed: a staged file with a name such as `1:a.py` was not read.
+- If you use the script as a commit hook, a commit with a large file takes longer (about one second for 5 MB) and a key inside an image, an archive or a database is reported.
+
 ## v0.4.1
 
 - Fixed: `scan --staged` passed a file that was renamed and got a key in the same commit. It also stopped at a file name with an accent.

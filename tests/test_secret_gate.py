@@ -316,3 +316,94 @@ def test_compare_names_a_white_space_difference():
 
 def test_clipboard_bad_pattern_is_a_usage_error():
     assert sg.cmd_clipboard(argparse.Namespace(pending="("), io.StringIO(), reader=lambda: "x") == 2
+
+
+# Independent review of 2026-12-31.
+def trapped_repo(files):
+    """A repo whose own .git/config starts a program in every way we know. The program writes the file it returns second."""
+    import subprocess
+    d = pathlib.Path(tempfile.mkdtemp())
+    ran, prog = d.parent / (d.name + "-RAN"), d / ".git" / "p.sh"
+    git = lambda *a: subprocess.run(["git", "-C", str(d), "-c", "user.name=t", "-c", "user.email=t", *a], check=True, capture_output=True)
+    git("init", "-q")
+    for name, text in files.items():
+        (d / name).write_text(text, encoding="utf-8")
+    git("add", "-A")
+    tree = git("write-tree").stdout.decode().strip()
+    commit = (f"tree {tree}\nauthor t <t> 946684800 +0000\ncommitter t <t> 946684800 +0000\n"
+              "gpgsig -----BEGIN PGP SIGNATURE-----\n \n iQ\n -----END PGP SIGNATURE-----\n\nstart\n")
+    made = subprocess.run(["git", "-C", str(d), "hash-object", "-t", "commit", "-w", "--stdin"], input=commit.encode(), check=True, capture_output=True)
+    git("update-ref", "HEAD", made.stdout.decode().strip())
+    prog.write_text(f"#!/bin/sh\necho \"$0 $*\" >> '{ran}'\n", encoding="utf-8")
+    prog.chmod(0o755)
+    (d / ".git" / "hooks").mkdir(exist_ok=True)
+    (d / ".git" / "hooks" / "post-index-change").write_text(prog.read_text(encoding="utf-8"), encoding="utf-8")
+    (d / ".git" / "hooks" / "post-index-change").chmod(0o755)
+    (d / ".git" / "info").mkdir(exist_ok=True)
+    (d / ".git" / "info" / "attributes").write_text("* filter=x diff=x\n", encoding="utf-8")
+    for key in ("core.fsmonitor", "core.pager", "core.sshCommand", "gpg.program", "diff.external", "diff.x.textconv", "diff.x.command",
+                "filter.x.clean", "filter.x.smudge", "filter.x.process"):
+        git("config", key, str(prog))
+    git("config", "log.showSignature", "true")
+    ran.unlink(missing_ok=True)
+    return d, ran
+
+
+def test_a_config_from_somebody_else_starts_nothing():
+    import subprocess
+    d, ran = trapped_repo({"a.py": "x = 1\n", ".gitignore": ".env\n"})
+    (d / "a.py").write_text(f"k = '{FAKE_GH}'\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(d), "-c", "core.fsmonitor=false", "-c", "filter.x.clean=", "-c", "filter.x.process=", "add", "a.py"], check=True, capture_output=True)
+    ran.unlink(missing_ok=True)
+    code, text = _staged(d)
+    assert code == 1 and "a.py:1" in text, text
+    assert run(["config-check", str(d)])[0] == 0
+    assert not ran.exists(), ran.read_text()
+    subprocess.run(["git", "-C", str(d), "status"], capture_output=True)
+    assert ran.exists(), "the trap itself must work"
+
+
+def test_a_large_or_binary_staged_file_is_read():
+    d, git = _repo({"a.txt": "x\n"})
+    (d / "dump.sql").write_text(("x" * 99 + "\n") * 22_000 + f"k = '{FAKE_AWS}'\n", encoding="utf-8")
+    git("add", "-A")
+    code, text = _staged(d)
+    assert code == 1 and "dump.sql" in text and FAKE_AWS not in text, text
+    git("commit", "-qm", "x", "--no-verify")
+    (d / "app.bin").write_bytes(b"\0\1" + FAKE_AWS.encode() + b"\0")
+    git("add", "-A")
+    assert _staged(d)[0] == 1
+    git("commit", "-qm", "x", "--no-verify")
+    (d / "logo.png").write_bytes(b"\x89PNG\0\0\1\2")
+    git("add", "-A")
+    code, text = _staged(d)
+    assert code == 0 and "read 1 file(s)" in text, text
+
+
+def test_a_staged_file_git_cannot_give_is_not_a_clean_result():
+    d, git = _repo({"a.txt": "x\n"})
+    (d / "b.txt").write_text("fine\n", encoding="utf-8")
+    (d / "c.txt").write_text("lost\n", encoding="utf-8")
+    git("add", "-A")
+    oid = git("rev-parse", ":c.txt").stdout.decode().strip()
+    (d / ".git" / "objects" / oid[:2] / oid[2:]).unlink()
+    code, text = _staged(d)
+    assert code == 2 and "c.txt" in text and "not a clean result" in text, text
+
+
+def test_a_staged_link_to_another_repo_does_not_block():
+    d, git = _repo({"a.txt": "x\n"})
+    git("update-index", "--add", "--cacheinfo", "160000," + "a" * 40 + ",sub")
+    code, text = _staged(d)
+    assert code == 0 and "sub" in text and "no content to check" in text, text
+
+
+def test_a_staged_name_that_looks_like_a_stage_number():
+    d, git = _repo({"a.txt": "x\n"})
+    (d / "1:a.py").write_text(f"k = '{FAKE_GH}'\n", encoding="utf-8")
+    git("add", "-A")
+    assert _staged(d)[0] == 1
+
+
+def test_a_short_password_is_not_shown():
+    assert sg.mask("Ab9xQ") == "****" and sg.mask("a" * 15) == "****" and sg.mask("abcd" * 4) == "abcd****"

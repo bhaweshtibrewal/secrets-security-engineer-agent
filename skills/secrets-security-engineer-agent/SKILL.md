@@ -7,7 +7,7 @@ metadata:
   source: "https://github.com/bhaweshtibrewal/secrets-security-engineer-agent"
   publisher: "Bhawesh Tibrewal"
   license: "Apache-2.0"
-  version: "0.4.1"
+  version: "0.4.2"
 ---
 
 # Secrets Security Engineer Agent
@@ -119,7 +119,8 @@ Run this before the first task in a project. On every later run, read the files 
    **A clean scan is not proof.** The scan reads text files up to 2 MB and looks for known key shapes. It does not see binary
    files (images, PDFs, archives, databases), larger files or the skipped folders (`node_modules`, `dist`, `build`, virtual
    environments). It misses a key in a format it has no rule for, a pass phrase with spaces and a key that is encoded or
-   split over lines. It does not read the git history. The scan lists the files and folders it did not read. Say this in one
+   split over lines. It does not read the git history. `scan --staged` is stricter: it reads large and binary files too and
+   exits 2 when git does not give the content of a staged file. The scan lists the files and folders it did not read. Say this in one
    line with every clean result.
 3. **Config check.** Run `python3 scripts/secret_gate.py config-check .`. It flags tracked env files, a missing
    ignore rule and example files with real-looking values. It warns on tracked files in data folders and long CSVs.

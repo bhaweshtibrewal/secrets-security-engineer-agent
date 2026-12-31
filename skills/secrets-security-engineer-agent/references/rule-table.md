@@ -39,5 +39,6 @@ example, changeme, placeholder, dummy, your-key-here and runs of x.
 ## Tuning
 
 - `--skip GLOB` (repeatable) leaves out paths such as vendored code.
-- Binary files and files over 2 MB are skipped.
+- Binary files and files over 2 MB are skipped. `scan --staged` reads them too, because a commit keeps them.
+- The first four characters of a value are shown only when it has 16 or more. A shorter one is `****`.
 - For the full git history use `gitleaks`; this script only reads the working tree or the staged files.
