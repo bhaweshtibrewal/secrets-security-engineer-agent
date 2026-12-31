@@ -2,6 +2,12 @@
 
 All notable changes to Secrets Security Engineer Agent are listed here. Versions follow semantic versioning.
 
+## v0.4.3
+
+- The page has a new title: "Secrets Security Engineer: find leaked keys before you push them". What it runs in stands in the first line under it.
+- New part "Make this agent better": how to report a wrong answer or change the text in the browser, without a terminal.
+- `tools/check_repo.py` is the crew's current copy.
+
 ## v0.4.2
 
 - Fixed: `scan --staged` ended with exit 0 when it could not read a staged file, so a commit hook let a large dump with a key through. It reads large and binary staged files now. When git does not give the content of a staged file it exits 2.

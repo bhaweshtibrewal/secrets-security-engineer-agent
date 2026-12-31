@@ -9,8 +9,8 @@ authors:
 repository-code: "https://github.com/bhaweshtibrewal/secrets-security-engineer-agent"
 url: "https://github.com/bhaweshtibrewal/ai-agents"
 license: Apache-2.0
-version: "0.4.2"
-date-released: 2026-12-31
+version: "0.4.3"
+date-released: 2027-01-01
 keywords:
   - "Secrets Security Engineer AI agent"
   - "secrets hygiene"

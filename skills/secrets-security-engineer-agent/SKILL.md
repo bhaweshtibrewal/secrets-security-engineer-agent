@@ -7,7 +7,7 @@ metadata:
   source: "https://github.com/bhaweshtibrewal/secrets-security-engineer-agent"
   publisher: "Bhawesh Tibrewal"
   license: "Apache-2.0"
-  version: "0.4.2"
+  version: "0.4.3"
 ---
 
 # Secrets Security Engineer Agent
