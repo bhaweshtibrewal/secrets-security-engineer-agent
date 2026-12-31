@@ -2,7 +2,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/header-dark.png">
-  <img src="assets/header-light.png" alt="Secrets Security Engineer Agent: Keep secret values out of chats, logs, files and commits. A free, open-source AI agent by Bhawesh Tibrewal." width="100%">
+  <img src="assets/header-light.png" alt="Secrets Security Engineer Agent: Find the leaked key in your repo without the scan printing the key itself. A free, open-source AI agent by Bhawesh Tibrewal." width="100%">
 </picture>
 
 # Secrets Security Engineer Agent: AI agent skill
