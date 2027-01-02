@@ -473,3 +473,63 @@ def test_a_long_line_of_names_does_not_hang_the_hook():
     start = time.perf_counter()
     list(sg.scan_text(("pass" + "word=") * 8000))
     assert time.perf_counter() - start < 3
+
+
+# The second list of 2 January: a secret with no name = value shape.
+AUTH = "Author" + "ization"
+OPT = "--pass" + "word"
+TAG = "pass" + "word>"
+SHORT = "Ab9x" + "Q7z"
+
+
+def test_a_token_in_an_authorization_header_is_caught():
+    for line in (AUTH + ": Bearer " + REAL, "curl -H '" + AUTH + ": Bearer " + REAL + "' https://a.internal",
+                 "headers = {\"" + AUTH + "\": \"Bearer " + REAL + "\"}", "req.headers['" + AUTH + "'] = 'token " + REAL + "'",
+                 ".header(\"" + AUTH + "\", \"Basic " + REAL + "==\")", "proxy-" + AUTH.lower() + ": bearer " + REAL):
+        found = list(sg.scan_text(line))
+        assert [h[1] for h in found] == ["authorization-header"] and REAL not in str(found), (line, found)
+
+
+def test_a_password_option_is_caught():
+    for line in ("mysqldump " + OPT + " " + REAL, "tool " + OPT + "=" + SHORT, "tool " + OPT + " '" + SHORT + "' --quiet", "tool --db-" + "pass" + "word " + SHORT,
+                 "args: [\"" + OPT + "\", \"" + REAL + "\"]", "tool " + OPT + "=${DB_PW:-" + REAL + "}", "tool --token " + REAL,
+                 "mysql -u app -p" + SHORT + " shop", "sshpass -p " + SHORT + " ssh host1", "sshpass -p'" + SHORT + "' ssh host1", "docker login -u a -p " + SHORT + " registry.internal"):
+        assert _hits(line) in (["password-option"], ["generic-assignment"]), (line, _hits(line))
+
+
+def test_a_password_tag_is_caught():
+    for line in ("<" + TAG + REAL + "</" + TAG, "<" + TAG + " " + SHORT + " </" + TAG, "<db:" + TAG + SHORT + "</db:" + TAG,
+                 "<user" + "Pass" + "word type=\"text\">correct" + "horsebattery</user" + "Pass" + "word>"):
+        assert _hits(line) == ["password-tag"], (line, _hits(line))
+
+
+def test_stand_ins_and_references_in_these_places_are_no_hit():
+    for v in ("$TOKEN", "${TOKEN}", "$token_2", "$env:MY_PW2", "$1", "$(cat /run/secrets/pw1)", "<your-token>", "<token1>", "xxxxxxxxxxxx", "YOUR_TOKEN_1", "{token}",
+              "{{ vault.pw1 }}", "%DB_PW1%", "[TOKEN_1]", "abc123...", "changeme", "************"):
+        for line in (AUTH + ": Bearer " + v, "'" + AUTH + "': 'Bearer " + v + "'", "tool " + OPT + " " + v, "tool " + OPT + " \"" + v + "\"", "tool " + OPT + "=" + v,
+                     "<" + TAG + v + "</" + TAG, "mysql -u a -p" + v, "docker login -p " + v):
+            assert _hits(line) == [], (line, _hits(line))
+
+
+def test_plain_words_and_other_options_are_no_hit():
+    for line in ("Use the " + OPT + " parameter, see below.", "parser.add_argument(\"" + OPT + "\", help=\"the password to use\")", "tool " + OPT + "-file /run/pw1.txt",
+                 "tool " + OPT + "-stdin", "tool --max-tokens 4096000", "mkdir -p src/app2", "docker run -p 8080:8080 app", "docker login -u a --password-stdin < pw1.txt",
+                 "mysql -u a -p shop2024", "mysql -h db -P 33060 shop", AUTH + ": Bearer authentication", "<label>Pass" + "word1</label>", "<" + TAG + "Password</" + TAG,
+                 "const h = { " + AUTH + ": `Bearer ${session.accessToken1}` }", "h = {'" + AUTH + "': f'Bearer {cfg[\"t1\"]}'}", "h['" + AUTH + "'] = 'Bearer ' + token1"):
+        assert _hits(line) == [], (line, _hits(line))
+
+
+def test_a_long_run_of_key_starts_does_not_hang_the_hook():
+    import time
+    for piece in ("sk" + "-", "ey" + "Jabcdefgh-", AUTH + ": Bearer ", OPT + " ", "<" + TAG, "mysql -p", "--a-"):
+        start = time.process_time()
+        list(sg.scan_text(piece * 20000 + "\x01"))
+        assert time.process_time() - start < 1, piece
+
+
+def test_a_key_after_many_starts_is_still_caught():
+    key = "sk" + "-" + "a1B2" * 6 + "T3Blbk" + "FJ" + "c3D4" * 6
+    for line in (key, "k=" + "x-" * 3 + key, "a-" + key, key + " " + key):
+        assert "openai-api-key" in _hits(line) and key not in str(list(sg.scan_text(line))), line
+    jwt = "ey" + "Jabcdefgh" + ".ey" + "Jabcdefgh" + ".abcdefgh1"
+    assert _hits("a-" + jwt) == ["jwt"] and _hits("ey" + "Jx-" + jwt) == ["jwt"]

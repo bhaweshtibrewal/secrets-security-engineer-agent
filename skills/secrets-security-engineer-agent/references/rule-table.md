@@ -21,11 +21,17 @@
 | `telegram-bot-token` | a numeric bot id, a colon and a 35-character token |
 | `database-url-password` | a Postgres, MySQL, MongoDB, Redis or AMQP URL with a password inline (`scheme://user:pass@host`) |
 | `generic-assignment` | a name such as key, secret, token or password assigned a value of 12 or more characters |
+| `authorization-header` | a bearer, basic or token value of 12 or more characters written into an `Authorization` header |
+| `password-option` | a value of 6 or more characters after a password option or after `-p` of `mysql`, `mariadb`, `sshpass` and `docker login`. After an option for a token, secret or API key it takes 12 |
+| `password-tag` | a value of 6 or more characters in an XML tag whose name ends in password, secret or API key |
 
 ## Placeholders are skipped
 
 `generic-assignment` skips values that look like placeholders: angle brackets, `${VAR}` references and words such as
 example, changeme, placeholder, dummy, your-key-here and runs of x.
+
+The header, option and tag rules skip the same placeholders plus references such as `$NAME`, `$(command)`, `{name}`, `%NAME%` and `[NAME]`.
+Plain words after an option (`--password parameter`) are skipped too, so a password of letters only is seen there when it stands in quotes and has 12 or more.
 
 `database-url-password` skips the same placeholders plus common stand-ins such as `password`, `pass` and `user`.
 

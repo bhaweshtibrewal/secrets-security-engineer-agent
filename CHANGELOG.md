@@ -2,6 +2,13 @@
 
 All notable changes to Secrets Security Engineer Agent are listed here. Versions follow semantic versioning.
 
+## v0.4.7
+
+- Fixed: a real token in an `Authorization: Bearer` header was not seen.
+- Fixed: a password given as an option of a command was not seen, for example after `--password`, after `sshpass -p` and after `mysql -p`. Nor was one in a password tag of an XML file.
+- Fixed: a very long line that repeats the start of a key could keep the commit hook busy for minutes.
+- `$NAME`, `<your-token>`, `xxx` and other stand-ins stay free in all of these places.
+
 ## v0.4.6
 
 - Fixed: a saved answer from `.crew/` won over an option that you typed in its short form. Typing the start of an option now counts the same as typing it in full.

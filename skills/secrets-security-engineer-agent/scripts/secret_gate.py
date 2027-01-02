@@ -8,7 +8,8 @@
   python3 secret_gate.py clipboard-check [--pending REGEX]          prints counts only
 
 What it does not see: binary files and files over 2 MB (scan --staged does read them), the skipped folders (.git,
-node_modules, virtual environments, dist, build), the git history, a key split over lines or encoded, a key in a format with no rule and a pass phrase with spaces.
+node_modules, virtual environments, dist, build), the git history, a key split over lines or encoded, a key in a format with no rule,
+a pass phrase with spaces, a password of fewer than 6 characters and one of plain letters only after --password.
 Standard library only. Exit codes: 0 clean, 1 problem found, 2 usage error or nothing could be read.
 """
 from __future__ import annotations
@@ -26,6 +27,14 @@ import subprocess
 import sys
 
 DASHES = "-" * 5
+
+
+def first_in_run(start, rest):
+    """A key whose end is far away: only the first start in a run of key characters is tried, because every later one needs the
+    same end. Trying each of them takes minutes on a long run of starts."""
+    return rf"(?<![A-Za-z0-9_-])(?=((?:(?!\b{start})[A-Za-z0-9_-])*))\1(?P<key>{start}{rest})"
+
+
 RULES = [
     ("aws-access-key-id", re.compile(r"\b(" + "AK" + "IA" + r"|ASIA)[0-9A-Z]{16}\b")),
     ("github-token", re.compile(r"\b(gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,})\b")),
@@ -33,10 +42,10 @@ RULES = [
     ("stripe-live-key", re.compile(r"\b[rs]k_live_[A-Za-z0-9]{16,}")),
     ("google-api-key", re.compile(r"\b" + "AI" + r"za[0-9A-Za-z_\-]{35}")),
     ("private-key", re.compile(DASHES + r"BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?" + DASHES)),
-    ("jwt", re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}")),
+    ("jwt", re.compile(first_in_run("ey" + "J", r"[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}"))),
     # Prefixes are split into pieces so this file never holds a full key shape.
     ("anthropic-api-key", re.compile(r"\b" + "sk-" + "ant-" + r"[A-Za-z0-9_-]{32,}")),
-    ("openai-api-key", re.compile(r"\b" + "sk-" + r"(proj-|svcacct-|admin-)?[A-Za-z0-9_-]{20,}" + "T3Blbk" + "FJ" + r"[A-Za-z0-9_-]{20,}"
+    ("openai-api-key", re.compile(first_in_run("sk-", r"[A-Za-z0-9_-]{20,}" + "T3Blbk" + "FJ" + r"[A-Za-z0-9_-]{20,}") +
                                   r"|\b" + "sk-" + "proj-" + r"[A-Za-z0-9_-]{40,}")),
     ("huggingface-token", re.compile(r"\b" + "hf" + "_" + r"[A-Za-z0-9]{34,}\b")),
     ("groq-api-key", re.compile(r"\b" + "gs" + "k_" + r"[A-Za-z0-9]{48,}\b")),
@@ -64,6 +73,25 @@ MORE_NAMES = [re.compile(NAME + r"[\"']?\]?\s*" + TYPED + r"(?::=|=>|[:=])\s*([\
               # A real value as the fallback: getenv("API_KEY", "..."), process.env.API_KEY || "..."
               re.compile(r"(?i)env(?:iron)?(?:\.get|\.fetch)?[(.\[]\s{0,3}[\"']?\w{0,60}?" + NAME[4:] + r"[\"']?[\])]?\s{0,3}(?:,|\|\||\?\?|\?:|\bor\b)"
                          r"\s{0,3}([\"'`])((?:(?!\1)\S){12,})\1")]
+# A secret with no name = value shape: a header, an option of a command and a tag. The value is in the group q (in quotes) or v.
+VALUE = r"(?:(?P<mark>[\"'`])(?P<q>(?:(?!(?P=mark))\S){6,})(?P=mark)|(?P<v>[^\s\"'`]{6,}))"
+MORE_PLACES = [
+    ("authorization-header", 12, re.compile(
+        r"(?i)authorization[\"'`]?\]?\s{0,3}(?:=>|:=|[:=,])\s{0,3}[\"'`]?(?:bearer|basic|token)\s{1,3}(?P<v>[^\s\"'`,;<>]{12,})")),
+    ("password-option", 6, re.compile(
+        r"(?i)(?<![\w-])--(?:[\w-]{0,30}-)?(?:password|passwd|passphrase|pass|pwd)(?:\s{1,3}|=|[\"'],\s{0,3}(?=[\"']))" + VALUE)),
+    ("password-option", 12, re.compile(
+        r"(?i)(?<![\w-])--(?:[\w-]{0,30}-)?(?:token|secret|api-?key)(?:\s{1,3}|=|[\"'],\s{0,3}(?=[\"']))" + VALUE)),
+    # -p is a password only for these programs: for most others it is a port, a path or a project.
+    ("password-option", 6, re.compile(
+        r"\b(?:(?:mysql|mariadb)(?:-?(?:dump|admin|import|check|show))?\b[^|;&]{0,200}?\s-p|sshpass\s{1,3}-p\s{0,3}|"
+        r"(?:docker|podman|nerdctl|buildah|skopeo|oras|helm\s{1,3}registry)\s{1,3}login\b[^|;&]{0,200}?\s-p[\s=]{0,3})" + VALUE)),
+    ("password-tag", 6, re.compile(
+        r"(?i)<[\w.:-]{0,40}?(?:password|passwd|pwd|passphrase|secret|api[_-]?key)(?:\s[^<>]{0,200})?>\s{0,9}(?P<q>[^\s<>]{6,})\s{0,9}</")),
+]
+# $NAME, $env:NAME, $(command), {expression}, %NAME%, [NAME] and a value cut short with dots are not the secret itself.
+REFERENCE = re.compile(r"^(?:\$\w+(?:[:.]\w+|\[\w+\])*|\$\(.*|[#$]?\{.*\}|%\w+%|\[.*\]|.*(?:\.\.\.|\u2026).*)\W*$")
+WORDS = re.compile(r"[\W_]*[A-Za-z]+(?:[-_./|:,()\[\]]+[A-Za-z]+)*[\W_]*")
 # A value read from somewhere else is not a secret: os.environ.get(...), process.env.X, settings.api.key[...]
 CODE_VALUE = re.compile(r"(?i)^(?:(?:process|import\.meta)\.env\b|os\.(?:environ|getenv)\b|[a-z_]\w*(?:\.\w+)+[(\[]|"
                         r"(?:getenv|env|[a-z]+_[a-z_]+)\()")
@@ -99,23 +127,44 @@ def is_stand_in(value: str) -> bool:
     return bool(PLACEHOLDER.match(value)) or value.lower() in WEAK_PLACEHOLDERS
 
 
+def is_written_out(value: str, quoted: bool) -> bool:
+    """False for a stand-in, a reference and for plain words after an option (--password parameter)."""
+    bare = value.strip("()[],;.\\") if not quoted else value
+    if is_placeholder(value) or is_placeholder(bare) or CODE_VALUE.match(value):
+        return False
+    if REFERENCE.match(value) and not FALLBACK.search(value):
+        return False
+    if not WORDS.fullmatch(value):
+        return True
+    return len(value) >= (12 if quoted else 20) and (quoted or (bare.isalpha() and bare not in (bare.lower(), bare.upper())))
+
+
 def scan_text(text: str):
     """Yield (line number, rule, masked value) for each hit."""
     for no, line in enumerate(INVISIBLE.sub("", text).splitlines(), 1):
-        seen = set()
+        seen, found = set(), []
         for rule, rx in RULES + [("generic-assignment", rx) for rx in MORE_NAMES]:
             for m in rx.finditer(line):
                 if rule == "generic-assignment":
                     if m.start(m.lastindex) in seen or CODE_VALUE.match(m.group(m.lastindex)):
                         continue
                     seen.add(m.start(m.lastindex))
-                value = m.group(m.lastindex or 0) if rule in GROUP_RULES else m.group(0)
+                value = m.group(m.lastindex or 0) if rule in GROUP_RULES else m.groupdict().get("key") or m.group(0)
                 if rule == "generic-assignment":
                     first = re.split(r"&\w+=", value)[0]  # in a web address the next field is not part of the value
                     if is_placeholder(first if len(first) >= 12 else value, 12):
                         continue
                 if rule == "database-url-password" and is_placeholder(value):
                     continue
+                found.append(m.span())
+                yield no, rule, mask(value)
+        for rule, least, rx in MORE_PLACES:
+            for m in rx.finditer(line):
+                which = "q" if m.groupdict().get("q") else "v"
+                value, (start, end) = m.group(which), m.span(which)
+                if len(value) < least or any(a < end and start < b for a, b in found) or not is_written_out(value, which == "q"):
+                    continue
+                found.append((start, end))
                 yield no, rule, mask(value)
 
 
