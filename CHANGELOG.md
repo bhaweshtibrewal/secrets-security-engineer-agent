@@ -2,6 +2,10 @@
 
 All notable changes to Secrets Security Engineer Agent are listed here. Versions follow semantic versioning.
 
+## v0.4.6
+
+- Fixed: a saved answer from `.crew/` won over an option that you typed in its short form. Typing the start of an option now counts the same as typing it in full.
+
 ## v0.4.5
 
 - Fixed: a real key given as the fallback was passed as a placeholder, for example `${DB_PASS:-the real one}`, `os.getenv("API_KEY", "the real one")` and `process.env.X || "the real one"`.

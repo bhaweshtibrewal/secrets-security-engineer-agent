@@ -458,7 +458,7 @@ def _with_crew_profile(argv):
     for key, (flag, sub) in CREW_KEYS.items():
         if key not in keys or (sub and sub not in rest) or "-h" in rest or "--help" in rest:
             continue
-        if any(x == flag or x.startswith(flag + "=") for x in rest):
+        if any(len(x) > 2 and flag.startswith(x.split("=")[0]) for x in rest):
             continue
         rest += [flag, keys[key]]
     return rest
