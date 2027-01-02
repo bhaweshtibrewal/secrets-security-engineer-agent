@@ -32,7 +32,7 @@ RULES = [
     ("slack-token", re.compile(r"\bxox[abprs]-[A-Za-z0-9-]{10,}")),
     ("stripe-live-key", re.compile(r"\b[rs]k_live_[A-Za-z0-9]{16,}")),
     ("google-api-key", re.compile(r"\b" + "AI" + r"za[0-9A-Za-z_\-]{35}")),
-    ("private-key", re.compile(DASHES + r"BEGIN [A-Z ]*PRIVATE KEY" + DASHES)),
+    ("private-key", re.compile(DASHES + r"BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?" + DASHES)),
     ("jwt", re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}")),
     # Prefixes are split into pieces so this file never holds a full key shape.
     ("anthropic-api-key", re.compile(r"\b" + "sk-" + "ant-" + r"[A-Za-z0-9_-]{32,}")),
@@ -42,12 +42,12 @@ RULES = [
     ("groq-api-key", re.compile(r"\b" + "gs" + "k_" + r"[A-Za-z0-9]{48,}\b")),
     ("npm-token", re.compile(r"\b" + "np" + "m_" + r"[A-Za-z0-9]{36}\b")),
     ("pypi-token", re.compile(r"\b" + "py" + "pi-" + "AgEIcHlwaS5vcmc" + r"[A-Za-z0-9_-]{50,}")),
-    ("sendgrid-api-key", re.compile(r"\b" + "S" + "G\\." + r"[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}\b")),
+    ("sendgrid-api-key", re.compile(r"\b" + "S" + "G\\." + r"[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])")),
     ("mailgun-api-key", re.compile(r"\b" + "ke" + "y-" + r"[0-9a-f]{32}\b")),
     ("twilio-api-key", re.compile(r"\b" + "S" + "K" + r"[0-9a-f]{32}\b")),
-    ("telegram-bot-token", re.compile(r"\b\d{8,10}:" + "AA" + r"[A-Za-z0-9_-]{33}\b")),
+    ("telegram-bot-token", re.compile(r"\b\d{8,10}:" + "AA" + r"[A-Za-z0-9_-]{33}(?![A-Za-z0-9_-])")),
     ("database-url-password", re.compile(
-        r"\b(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|redis|rediss|amqps?)://[^:/\s@]+:([^@\s/]+)@")),
+        r"\b(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|redis|rediss|amqps?)(?:\+[a-z0-9]{1,20})?://[^:/\s@]*:([^@\s/]+)@")),
     ("generic-assignment", re.compile(
         r"(?i)(api[_-]?key|secret|token|passwd|password|pwd)\b\s*[:=]\s*[\"']?([^\s\"'#,;]{12,})")),
 ]
@@ -55,15 +55,25 @@ RULES = [
 NAME = (r"(?i)(?:api[_-]?key|access[_-]?key|private[_-]?key|encryption[_-]?key|signing[_-]?key|secret|token|passwd|"
         r"password|passphrase|pwd)(?:[_-]?(?:access|private|signing|encryption|shared)?[_-]?key(?:[_-]?base)?|"
         r"[_-]?(?:value|prod|production|live|dev|staging|test|\d+))?")
-MORE_NAMES = [re.compile(NAME + r"[\"']?\]?\s*(?::=|=>|[:=])\s*[\"'`]([^\s\"'`]{12,})[\"'`]"),
-              re.compile(NAME + r"\s*[:=]\s*(?=[^\s\"'#,;]*\d)([^\s\"'#,;`]{12,})")]
+# A type may stand between the name and the value (apiKey: string = "...").
+TYPED = r"(?::\s{0,3}\w{1,30}(?:\s{0,3}\|\s{0,3}\w{1,30})?\s{0,3}(?==))?"
+MORE_NAMES = [re.compile(NAME + r"[\"']?\]?\s*" + TYPED + r"(?::=|=>|[:=])\s*([\"'`])((?:(?!\1)\S){12,})\1"),
+              re.compile(NAME + r"\s*[:=]\s*(?=[^\s\"'#,;]{0,200}\d)([^\s\"'#,;`]{12,})"),
+              # A whole line of an env file: # , and ; belong to the value there.
+              re.compile(r"(?i)^\s*(?:export\s+)?\w*" + NAME[4:] + r"=(?=\S*\d)([^\s\"'`()]{11,}[^\s\"'`(),;])\s*$"),
+              # A real value as the fallback: getenv("API_KEY", "..."), process.env.API_KEY || "..."
+              re.compile(r"(?i)env(?:iron)?(?:\.get|\.fetch)?[(.\[]\s{0,3}[\"']?\w{0,60}?" + NAME[4:] + r"[\"']?[\])]?\s{0,3}(?:,|\|\||\?\?|\?:|\bor\b)"
+                         r"\s{0,3}([\"'`])((?:(?!\1)\S){12,})\1")]
 # A value read from somewhere else is not a secret: os.environ.get(...), process.env.X, settings.api.key[...]
 CODE_VALUE = re.compile(r"(?i)^(?:(?:process|import\.meta)\.env\b|os\.(?:environ|getenv)\b|[a-z_]\w*(?:\.\w+)+[(\[]|"
                         r"(?:getenv|env|[a-z]+_[a-z_]+)\()")
 PLACEHOLDER = re.compile(
-    r"(?i)^(<.*>|\$\{.*\}|\{\{.*|\$[A-Z_]+|x{4,}|\*{4,}|"
+    r"(?i)^(<.*>|\$\{.*\}|\$\{\w+:?\?.*|\{\{.*|\$[A-Z_]+|x{4,}|\*{4,}|"
     r".*(?<![a-z0-9])(example|changeme|change[-_]me|placeholder|dummy|your|redacted|sample|fake|todo|replace)(?![a-z0-9]).*|"
-    r"(example|changeme|placeholder|dummy|your|redacted|sample|fake|todo|replace)[a-z]*|.*EXAMPLEKEY)$")
+    r"(example|changeme|placeholder|dummy|your|redacted|sample|fake|todo|replace)[a-z]*|.*EXAMPLEKEY|\{[\w.]+\}|%s|%\(\w+\)s)$")
+# ${NAME:-value}: the value after the mark is used when NAME is not set, so it counts as written in the file.
+FALLBACK = re.compile(r"\$\{\w+:?[-=+]([^{}]*)\}")
+INVISIBLE = re.compile("[\u00ad\u200b-\u200f\u2060\ufeff]")
 GROUP_RULES = {"generic-assignment", "database-url-password"}
 WEAK_PLACEHOLDERS = {"pass", "password", "passwd", "pwd", "secret", "user", "admin", "root", "postgres"}
 DATA_DIRS = {"exports", "export", "raw", "dumps", "dump", "crm-exports", "data-pulls"}
@@ -78,9 +88,20 @@ def mask(value: str) -> str:
     return value[:4] + "****" if len(value) >= 16 else "****"
 
 
+def is_placeholder(value: str, least: int = 1) -> bool:
+    """least: the shortest fallback in ${NAME:-fallback} that counts as a real value."""
+    if any(len(v) >= least and not is_stand_in(v) for v in FALLBACK.findall(value)):
+        return False
+    return is_stand_in(value)
+
+
+def is_stand_in(value: str) -> bool:
+    return bool(PLACEHOLDER.match(value)) or value.lower() in WEAK_PLACEHOLDERS
+
+
 def scan_text(text: str):
     """Yield (line number, rule, masked value) for each hit."""
-    for no, line in enumerate(text.splitlines(), 1):
+    for no, line in enumerate(INVISIBLE.sub("", text).splitlines(), 1):
         seen = set()
         for rule, rx in RULES + [("generic-assignment", rx) for rx in MORE_NAMES]:
             for m in rx.finditer(line):
@@ -89,7 +110,11 @@ def scan_text(text: str):
                         continue
                     seen.add(m.start(m.lastindex))
                 value = m.group(m.lastindex or 0) if rule in GROUP_RULES else m.group(0)
-                if rule in GROUP_RULES and (PLACEHOLDER.match(value) or value.lower() in WEAK_PLACEHOLDERS):
+                if rule == "generic-assignment":
+                    first = re.split(r"&\w+=", value)[0]  # in a web address the next field is not part of the value
+                    if is_placeholder(first if len(first) >= 12 else value, 12):
+                        continue
+                if rule == "database-url-password" and is_placeholder(value):
                     continue
                 yield no, rule, mask(value)
 
@@ -279,8 +304,10 @@ def cmd_config_check(args, out) -> int:
             for no, line in enumerate(text.splitlines(), 1):
                 if "=" not in line or line.lstrip().startswith("#"):
                     continue
-                value = line.split("=", 1)[1].strip().strip("\"'")
-                if len(value) >= 12 and not PLACEHOLDER.match(value):
+                value = line.split("=", 1)[1].strip()
+                quoted = re.match(r"([\"'])(.*?)\1", value)
+                value = quoted.group(2) if quoted else re.split(r"(?:^|\s)#", value)[0].strip().strip("\"'")
+                if len(value) >= 12 and not is_placeholder(value, 12):
                     problems.append(f"{f}:{no}: example value looks real ({mask(value)}); use a placeholder")
             for no, rule, masked in scan_text(text):
                 if rule != "generic-assignment" or "=" not in text.splitlines()[no - 1]:

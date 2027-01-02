@@ -1,7 +1,7 @@
 {
   "name": "secrets-security-engineer-agent",
   "description": "Use when you are about to commit or push in a repo that holds credentials, are making a repo public, have a task that needs an API key, token or password, right after a secret shows up in a chat, a log or a commit and before merging a branch that pulled a customer export. Also for checking whether the key you pasted is the same as the one on the server and for setting up a pre-commit hook. Scans for secret-shaped strings and shows only where they are, never the value. Compares two secrets by hash and prints MATCH or DIFFER. Checks that config files use placeholders. Walks you through the leak response. Not for a full security review of code (use security-engineer-agent).",
-  "version": "0.4.4",
+  "version": "0.4.5",
   "author": {
     "name": "Bhawesh Tibrewal"
   },

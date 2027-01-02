@@ -2,6 +2,18 @@
 
 All notable changes to Secrets Security Engineer Agent are listed here. Versions follow semantic versioning.
 
+## v0.4.5
+
+- Fixed: a real key given as the fallback was passed as a placeholder, for example `${DB_PASS:-the real one}`, `os.getenv("API_KEY", "the real one")` and `process.env.X || "the real one"`.
+- Fixed: a database address without a user name (the usual Redis form) was not checked. The same held for an address with a driver, such as `postgresql+asyncpg://`.
+- Fixed: a key with a type after its name (`apiKey: string = "..."`) was not seen.
+- Fixed: a password in an env file that holds a comma, a semicolon or a hash sign was not seen. Nor was a quoted one that holds the other kind of quote.
+- Fixed: a web address with a real token passed when a later field held the word "example".
+- Fixed: a SendGrid key or Telegram token that ends in a dash, a PGP private key and a key split by an invisible character were not seen.
+- Fixed: `config-check` passed a real value in an example file when the comment after it held a word such as "your" or "replace".
+- Fixed: one very long line full of key names could keep the commit hook busy for minutes.
+- `{password}` and `%s` in a database address are no longer reported. Nor is `${NAME:?message}`.
+
 ## v0.4.4
 
 - The public text no longer names specific AI tools: it says any AI assistant or agent.

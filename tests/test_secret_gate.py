@@ -407,3 +407,69 @@ def test_a_staged_name_that_looks_like_a_stage_number():
 
 def test_a_short_password_is_not_shown():
     assert sg.mask("Ab9xQ") == "****" and sg.mask("a" * 15) == "****" and sg.mask("abcd" * 4) == "abcd****"
+
+
+# Mistakes found on 2027-01-02. Every fake value is joined from pieces.
+REAL = "Zq9x" * 4 + "K7"
+PW = "PASS" + "WORD"
+
+
+def test_a_real_key_as_the_fallback_is_caught():
+    for line in ("DB_" + PW + "=${DB_PW:-" + REAL + "}", PW + ": \"${A:-${B:-" + REAL + "}}\"", PW + "=${DB_PW-" + REAL + "}",
+                 "k = os.getenv('API_" + "KEY', '" + REAL + "')", "k = os.environ.get(\"API_" + "KEY\", \"" + REAL + "\")",
+                 "$k = getenv('API_" + "KEY') ?: '" + REAL + "';", "k = os.getenv('API_" + "KEY') or '" + REAL + "'",
+                 "secret" + "Key: process.env.STRIPE_SECRET || '" + REAL + "',", "'x' => env('DB_" + PW + "', '" + REAL + "'),"):
+        assert _hits(line) == ["generic-assignment"], (line, _hits(line))
+    url = "postgres" + "://app:${DB_PW:-" + REAL + "}@db/main"
+    assert _hits(url) == ["database-url-password"]
+
+
+def test_a_harmless_fallback_is_no_hit():
+    for line in ("DB_" + PW + "=${DB_PASSWORD_VALUE}", "DB_" + PW + "=${DB_PASSWORD_VALUE:-}", "DB_" + PW + "=${DB_PASSWORD:-changeme}",
+                 "DB_" + PW + "=${DB_PASSWORD:?set the password}", "DB_" + PW + "=${DB_USER:-app}${DB_PASSWORD_X}",
+                 "k = os.getenv('API_" + "KEY', 'your-key-here')", "u = os.getenv('BASE_URL', 'https://api.internal.dev')",
+                 "postgres" + "://app:${DB_PW:-password}@db/main", "postgres" + "ql+asyncpg://{user}:{password}@{host}/db",
+                 "postgres" + "ql://%s:%s@db/main"):
+        assert _hits(line) == [], (line, _hits(line))
+
+
+def test_database_url_without_a_user_or_with_a_driver_is_caught():
+    for start in ("redis" + "://:", "redis" + "s://:", "postgres" + "ql+asyncpg://app:", "mysql" + "+pymysql://app:", "mongodb" + "+srv://app:"):
+        assert _hits(start + REAL + "@db.internal/0") == ["database-url-password"], start
+
+
+def test_a_typed_name_and_a_mark_inside_the_value_are_caught():
+    for line in ("const api" + "Key: string = \"" + REAL + "\";", "pass" + "word: str = '" + REAL + "'", "pass" + "word: str | None = '" + REAL + "'",
+                 "DB_" + PW + "=Ab9x#Kq72,Lm99;21xk", "export DB_" + PW + "=Ab9x#Kq72,Lm99;21xk", "pass" + "word = \"Ab'9xkQz77LmNopQ\"",
+                 "https://a.internal/?token" + "=" + REAL + "&back=https://example.com"):
+        assert _hits(line) == ["generic-assignment"], (line, _hits(line))
+
+
+def test_a_key_that_ends_in_a_dash_is_caught():
+    assert _hits("'S" + "G." + "a" * 22 + "." + "b" * 42 + "-'") == ["sendgrid-api-key"]
+    assert _hits("'123456789:" + "AA" + "h" * 32 + "-'") == ["telegram-bot-token"]
+
+
+def test_a_pgp_private_key_is_caught():
+    assert _hits("-" * 5 + "BEGIN PGP " + "PRIVATE KEY" + " BLOCK" + "-" * 5) == ["private-key"]
+    assert _hits("-" * 5 + "BEGIN PGP " + "PUBLIC KEY" + " BLOCK" + "-" * 5) == []
+
+
+def test_a_key_split_by_an_invisible_character_is_caught():
+    for mark in "\u200b\u200c\u200d\u2060\ufeff\u00ad":
+        assert _hits("k = '" + FAKE_AWS[:9] + mark + FAKE_AWS[9:] + "'") == ["aws-access-key-id"], ascii(mark)
+
+
+def test_config_check_a_comment_does_not_hide_a_real_value():
+    d = tmpdir_with({".gitignore": ".env\n", ".env.example": "API_KEY=" + REAL + "  # replace with your own\n"})
+    code, text = run(["config-check", str(d)])
+    assert code == 1 and ".env.example:1: example value looks real" in text and REAL not in text, text
+    d = tmpdir_with({".gitignore": ".env\n", ".env.example": "API_KEY=your-key-here # from the dashboard\nPORT= # the port to listen on\n"})
+    assert run(["config-check", str(d)])[0] == 0
+
+
+def test_a_long_line_of_names_does_not_hang_the_hook():
+    import time
+    start = time.perf_counter()
+    list(sg.scan_text(("pass" + "word=") * 8000))
+    assert time.perf_counter() - start < 3
